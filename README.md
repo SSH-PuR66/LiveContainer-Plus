@@ -1,3 +1,11 @@
+**Plus fork layer created and maintained by [Sergio Rodriguez (SSH-PuR66)](https://github.com/SSH-PuR66).**
+
+LiveContainer itself is the work of [khanhduytran0](https://github.com/khanhduytran0), [hugeBlack](https://github.com/hugeBlack), and the [upstream contributors](https://github.com/LiveContainer/LiveContainer). My contribution is the Plus integration documented in [CHANGELOG-FORK.md](CHANGELOG-FORK.md), with the device observations and signing path recorded below.
+
+[Inspect the fork changes](CHANGELOG-FORK.md) · [Design analysis](COMPETITIVE-ANALYSIS.md) · [AGPL-3.0 license](LICENSE)
+
+---
+
 <p align="center">
   <img src="./screenshots/banner.svg" alt="LiveContainer Plus" width="100%">
 </p>
@@ -7,7 +15,7 @@
   <a href="https://github.com/SSH-PuR66/LiveContainer-Plus/releases/tag/nightly"><img alt="nightly" src="https://img.shields.io/badge/release-nightly-1f6feb?style=flat-square&labelColor=161b22"></a>
   <img alt="ios" src="https://img.shields.io/badge/iOS-15%20%E2%80%93%2026-8b949e?style=flat-square&labelColor=161b22">
   <img alt="verified" src="https://img.shields.io/badge/on--device-iPhone%2017%20%C2%B7%20iOS%2026.6-3fb950?style=flat-square&labelColor=161b22">
-  <a href="https://github.com/SSH-PuR66/LiveContainer-Plus/blob/main/LICENSE"><img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-8b949e?style=flat-square&labelColor=161b22"></a>
+  <a href="https://github.com/SSH-PuR66/LiveContainer-Plus/blob/main/LICENSE"><img alt="license" src="https://img.shields.io/badge/license-AGPL--3.0-8b949e?style=flat-square&labelColor=161b22"></a>
   <a href="https://donate.stripe.com/28E9AVa46dUm7v570Ees00a"><img alt="tip" src="https://img.shields.io/badge/tip%20the%20project-Stripe-635bff?style=flat-square&labelColor=161b22"></a>
 </p>
 
@@ -78,4 +86,4 @@ Upstream's warning stands here too: any build of LiveContainer has full access t
 
 ## License
 
-[Apache License 2.0](./LICENSE), same as upstream.
+[GNU Affero General Public License v3.0](./LICENSE). The repository LICENSE is the authoritative license text.

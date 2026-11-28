@@ -21,10 +21,13 @@ def version(directory):
 
 
 def stage(app):
+    app = app.resolve()
     source = app / FRAMEWORK
     pinned_version = version(source)
     destinations = [app / path for path in LOCATIONS[1:]]
     for dest in destinations:
+        if dest.resolve() != dest:
+            raise ValueError(f"Unexpected symlink in framework path: {dest}")
         if version(dest) > pinned_version:
             raise ValueError(f"{dest} is newer than the app pin; review the dependency")
     for dest in destinations:

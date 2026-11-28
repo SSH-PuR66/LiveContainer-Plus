@@ -75,5 +75,5 @@ find payloadlc/Payload -type d -name "_CodeSignature" -exec rm -r {} +
 ldid -S.github/sidelc/LiveWidgetExtension_adhoc.xml ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/LiveWidgetExtension
 
 # package
-zip -r "$scheme+SideStore.ipa" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX"
+zip -r "$scheme+SideStore.ipa" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX" || exit 1
 python3 .github/sidestore_openssl.py verify "$scheme+SideStore.ipa"

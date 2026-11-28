@@ -4,6 +4,7 @@ import re
 import requests
 import os
 from datetime import datetime
+from urllib.parse import quote
 
 def prepare_description(text):
     text = re.sub('<[^<]+?>', '', text) # Remove HTML tags
@@ -71,7 +72,7 @@ def get_file_size(url):
         print(f"Error getting file size: {e}")
         return 194586
 
-def update_json_file_release(repo_url, json_file, latest_release):
+def update_json_file_release(repo_url, json_file, latest_release, full_version):
     if isinstance(latest_release, list) and latest_release:
         latest_release = latest_release[0]
     else:
@@ -83,9 +84,6 @@ def update_json_file_release(repo_url, json_file, latest_release):
 
     app = data["apps"][0]
 
-    with open("Resources/Info.plist", 'rb') as infile:
-        info_plist = plistlib.load(infile)
-    full_version = info_plist["CFBundleVersion"]
 
     version = re.search(r"(\d+\.\d+\.\d+)", full_version).group(1)
     version_date = latest_release["published_at"]
@@ -241,7 +239,7 @@ This is a nightly release [created automatically with GitHub Actions workflow]({
         print(f"Error writing to JSON file: {e}")
         raise
 
-def update_json_file_release_ss_lc(repo_url, json_file, latest_release, is_nightly: bool):
+def update_json_file_release_ss_lc(repo_url, json_file, latest_release, is_nightly: bool, full_version=None):
     if isinstance(latest_release, list) and latest_release:
         latest_release = latest_release[0]
     else:
@@ -253,9 +251,9 @@ def update_json_file_release_ss_lc(repo_url, json_file, latest_release, is_night
 
     app = data["apps"][0]
 
-    with open("Resources/Info.plist", 'rb') as infile:
-        info_plist = plistlib.load(infile)
-    full_version = info_plist["CFBundleVersion"]
+    if full_version is None:
+        with open("Resources/Info.plist", "rb") as infile:
+            full_version = plistlib.load(infile)["CFBundleVersion"]
 
     version = re.search(r"(\d+\.\d+\.\d+)", full_version).group(1)
     version_date = latest_release["published_at"]
@@ -365,12 +363,17 @@ def main():
     if releases:
         release = releases[0]
         print(f"Selected stable release {release['tag_name']}.")
+        tag = quote(release["tag_name"], safe="")
+        plist_url = f"https://raw.githubusercontent.com/{repo_url}/refs/tags/{tag}/Resources/Info.plist"
+        response = requests.get(plist_url, timeout=30)
+        response.raise_for_status()
+        full_version = plistlib.loads(response.content)["CFBundleVersion"]
         assets = stable_ipa_names(release)
         if "LiveContainer.ipa" in assets:
-            update_json_file_release(repo_url, "./.github/apps.json", releases)
+            update_json_file_release(repo_url, "./.github/apps.json", releases, full_version)
             files.append(".github/apps.json")
         if "LiveContainer+SideStore.ipa" in assets:
-            update_json_file_release_ss_lc(repo_url, "./.github/apps_ss_lc.json", releases, False)
+            update_json_file_release_ss_lc(repo_url, "./.github/apps_ss_lc.json", releases, False, full_version)
             files.append(".github/apps_ss_lc.json")
     else:
         print("No published stable release with a supported IPA. Skipping feed publication.")

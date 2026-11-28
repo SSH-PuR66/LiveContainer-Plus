@@ -16,21 +16,34 @@ def prepare_description(text):
 
 def fetch_latest_release(repo_url, is_nightly: bool):
     api_url = f"https://api.github.com/repos/{repo_url}/releases"
-    headers = {
-        "Accept": "application/vnd.github+json",
-    }
-    try:
-        response = requests.get(api_url, headers=headers)
+    params = {"per_page": 100}
+    latest = None
+    while api_url:
+        response = requests.get(api_url, params=params, timeout=30)
         response.raise_for_status()
-        releases = response.json()
-        latest_release = next((
-            release for release in releases
-            if (release["tag_name"] == "nightly") == is_nightly
-        ), None)
-        return [latest_release] if latest_release else []
-    except requests.RequestException as e:
-        print(f"Error fetching releases: {e}")
-        raise
+        for release in response.json():
+            if release["draft"]:
+                continue
+            if release["tag_name"] == "nightly":
+                if is_nightly:
+                    return [release]
+                continue
+            if is_nightly or release["prerelease"] or not stable_ipa_names(release):
+                continue
+            if latest is None or release["published_at"] > latest["published_at"]:
+                latest = release
+        api_url = response.links.get("next", {}).get("url")
+        params = None
+    return [latest] if latest else []
+
+
+def stable_ipa_names(release):
+    return {
+        asset["name"] for asset in release["assets"]
+        if asset["name"] in {"LiveContainer.ipa", "LiveContainer+SideStore.ipa"}
+        and asset["state"] == "uploaded" and asset["size"] > 0
+    }
+
 
 def fetch_seed_json(url, local_fallback):
     """Load the previously published source JSON, falling back to the in-repo copy.
@@ -74,13 +87,11 @@ def update_json_file_release(repo_url, json_file, latest_release):
         info_plist = plistlib.load(infile)
     full_version = info_plist["CFBundleVersion"]
 
-    tag = latest_release["tag_name"]
     version = re.search(r"(\d+\.\d+\.\d+)", full_version).group(1)
     version_date = latest_release["published_at"]
     date_obj = datetime.strptime(version_date, "%Y-%m-%dT%H:%M:%SZ")
 
-    description = latest_release["body"]
-    description = prepare_description(description)
+    description = prepare_description(latest_release["body"] or "")
 
     assets = latest_release.get("assets", [])
     download_url = None
@@ -131,7 +142,7 @@ def update_json_file_release(repo_url, json_file, latest_release):
         "notify": True,
         "tintColor": "#0784FC",
         "title": f"{full_version} - LiveContainer  {date_string}",
-        "url": f"https://github.com/LiveContainer/LiveContainer/releases/tag/{tag}"
+        "url": latest_release["html_url"]
     }
 
     news_entry_exists = any(item["identifier"] == news_identifier for item in data["news"])
@@ -246,7 +257,6 @@ def update_json_file_release_ss_lc(repo_url, json_file, latest_release, is_night
         info_plist = plistlib.load(infile)
     full_version = info_plist["CFBundleVersion"]
 
-    tag = latest_release["tag_name"]
     version = re.search(r"(\d+\.\d+\.\d+)", full_version).group(1)
     version_date = latest_release["published_at"]
     date_obj = datetime.strptime(version_date, "%Y-%m-%dT%H:%M:%SZ")
@@ -258,6 +268,8 @@ def update_json_file_release_ss_lc(repo_url, json_file, latest_release, is_night
 Nightly build from [{commit_sha}](https://github.com/{repo_url}/commit/{commit_sha}):\
  {commit_msg}
     """
+    if not is_nightly:
+        description = prepare_description(latest_release["body"] or "")
     assets = latest_release.get("assets", [])
     download_url = None
     size = None
@@ -314,7 +326,7 @@ Nightly build from [{commit_sha}](https://github.com/{repo_url}/commit/{commit_s
             "notify": True,
             "tintColor": "#0784FC",
             "title": f"{full_version} - LiveContainer  {date_string}",
-            "url": f"https://github.com/LiveContainer/LiveContainer/releases/tag/{tag}"
+            "url": latest_release["html_url"]
         }
 
         news_entry_exists = any(item["identifier"] == news_identifier for item in data["news"])
@@ -343,20 +355,30 @@ def main():
     print(f"Publishing source for repository: {repo_url}")
     is_nightly = "NIGHTLY_LINK" in os.environ
 
-    try:
-        fetched_data_latest = fetch_latest_release(repo_url, is_nightly)
-        if is_nightly:
-            json_file = "./.github/apps_nightly.json"
-            update_json_file_nightly(json_file, fetched_data_latest)
-        else:
-            json_file = "./.github/apps.json"
-            update_json_file_release(repo_url, json_file, fetched_data_latest)
-    except Exception as e:
-        print(f"An error occurred: {e}")
-        raise
+    releases = fetch_latest_release(repo_url, is_nightly)
+    if is_nightly:
+        update_json_file_nightly("./.github/apps_nightly.json", releases)
+        update_json_file_release_ss_lc(repo_url, "./.github/apps_ss_lc.json", releases, True)
+        return
 
-    update_json_file_release_ss_lc(
-        repo_url, "./.github/apps_ss_lc.json", fetched_data_latest, is_nightly)
+    files = []
+    if releases:
+        release = releases[0]
+        print(f"Selected stable release {release['tag_name']}.")
+        assets = stable_ipa_names(release)
+        if "LiveContainer.ipa" in assets:
+            update_json_file_release(repo_url, "./.github/apps.json", releases)
+            files.append(".github/apps.json")
+        if "LiveContainer+SideStore.ipa" in assets:
+            update_json_file_release_ss_lc(repo_url, "./.github/apps_ss_lc.json", releases, False)
+            files.append(".github/apps_ss_lc.json")
+    else:
+        print("No published stable release with a supported IPA. Skipping feed publication.")
+
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with open(output, "a", encoding="utf-8") as handle:
+            print("files<<EOF", *files, "EOF", sep="\n", file=handle)
+
 
 if __name__ == "__main__":
     main()

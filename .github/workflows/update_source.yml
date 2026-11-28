@@ -45,13 +45,12 @@ jobs:
       run: |
         python .github/update_json.py
 
-    - name: Update apps.json in Release 1.0
+    - name: Publish updated feeds to Release 1.0
+      if: steps.update_source.outputs.files != ''
       uses: softprops/action-gh-release@v3
       with:
         tag_name: "1.0"
-        files: |
-          .github/apps.json
-          .github/apps_ss_lc.json
+        files: ${{ steps.update_source.outputs.files }}
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -64,23 +63,12 @@ jobs:
         echo "duration=$duration seconds" >> $GITHUB_OUTPUT
 
     - name: Create job summary
+      env:
+        UPDATED_FILES: ${{ steps.update_source.outputs.files }}
       run: |
-        if [[ "${{ steps.update_source.outputs.changes }}" == "true" ]]; then
-          echo "## Update Altstore Source Summary 🚀" >> $GITHUB_STEP_SUMMARY
-          echo "✅ Changes Detected and Applied" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "The apps.json file has been updated with the latest release information." >> $GITHUB_STEP_SUMMARY
+        if [[ -n "$UPDATED_FILES" ]]; then
+          printf 'Published feeds:\n%s\n' "$UPDATED_FILES" >> "$GITHUB_STEP_SUMMARY"
         else
-          echo "## Update Altstore Source Summary 🚀" >> $GITHUB_STEP_SUMMARY
-          echo "🔍 No Changes Detected" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "The apps.json file is up to date. No changes were necessary." >> $GITHUB_STEP_SUMMARY
+          echo "No stable IPA release available. Feed upload skipped." >> "$GITHUB_STEP_SUMMARY"
         fi
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "🕐 Execution Time" >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "This job took ${{ steps.duration.outputs.duration }} to complete." >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "📆 Next Scheduled Run" >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "The next scheduled run will be tomorrow at midnight UTC." >> $GITHUB_STEP_SUMMARY
+        echo "Duration: ${{ steps.duration.outputs.duration }} seconds" >> "$GITHUB_STEP_SUMMARY"

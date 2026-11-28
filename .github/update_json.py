@@ -39,14 +39,14 @@ def fetch_seed_json(url, local_fallback):
     accumulates. A fresh fork has no such release yet, so fall back to the checked-in file
     rather than failing the job on a 404.
     """
-    try:
-        response = requests.get(url)
-        response.raise_for_status()
-        return response.json()
-    except (requests.RequestException, json.JSONDecodeError) as e:
-        print(f"Could not fetch {url} ({e}); seeding from {local_fallback} instead.")
+    response = requests.get(url, timeout=30)
+    if response.status_code == 404:
+        print(f"No published feed at {url}; seeding from {local_fallback}.")
         with open(local_fallback, "r", encoding="utf-8") as handle:
             return json.load(handle)
+
+    response.raise_for_status()
+    return response.json()
 
 
 def get_file_size(url):
@@ -355,14 +355,8 @@ def main():
         print(f"An error occurred: {e}")
         raise
 
-    # The combined SideStore+LC source seeds itself from a previously published
-    # apps_ss_lc.json attached to the "1.0" release. A fresh fork has no such release,
-    # so treat this as best-effort rather than failing the whole release job.
-    try:
-        update_json_file_release_ss_lc(
-            repo_url, "./.github/apps_ss_lc.json", fetched_data_latest, is_nightly)
-    except Exception as e:
-        print(f"Skipping apps_ss_lc.json update (not fatal): {e}")
+    update_json_file_release_ss_lc(
+        repo_url, "./.github/apps_ss_lc.json", fetched_data_latest, is_nightly)
 
 if __name__ == "__main__":
     main()
